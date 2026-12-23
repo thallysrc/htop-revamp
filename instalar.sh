@@ -38,7 +38,7 @@ PY
   if command -v apt >/dev/null; then
     echo "  sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1" >&2
   elif command -v dnf >/dev/null; then
-    echo "  sudo dnf install python3-gobject gtk4 libadwaita" >&2
+    echo "  sudo dnf install python3-gobject gtk4 libadwaita gobject-introspection" >&2
   elif command -v pacman >/dev/null; then
     echo "  sudo pacman -S python-gobject gtk4 libadwaita" >&2
   elif command -v zypper >/dev/null; then
