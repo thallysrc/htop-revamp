@@ -291,7 +291,7 @@ def _kernel_parts(ram: int) -> tuple[Part, ...]:
 
 
 def _container_path(cgroup: str, id: str) -> str:
-    """Um contêiner pode ter subgrupos; o que conta é o grupo dele."""
+    """Um container pode ter subgrupos; o que conta é o grupo dele."""
     head, _, _ = cgroup.partition(id)
     return head + id + (".scope" if head.endswith("docker-") else "")
 
@@ -305,7 +305,7 @@ def _role(arguments: list[str]) -> str:
 
 def _with_containers(apps: list[App], containers: tuple[Container, ...]) -> list[App]:
     usage = sum((c.usage for c in containers), Usage())
-    part = Part("Contêineres", len(containers), usage.ram)
+    part = Part("Containers", len(containers), usage.ram)
     service = next((a for a in apps if a.key == identity.DOCKER_KEY), None)
     docker_app = App(
         key=identity.DOCKER_KEY,

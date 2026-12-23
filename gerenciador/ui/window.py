@@ -75,7 +75,7 @@ class Window(Adw.ApplicationWindow):
         self._stack = Adw.ViewStack(vexpand=True)
         for page, name, title, icon in (
             (self._apps, "apps", "Aplicativos", "view-grid-symbolic"),
-            (ContainersPage(self), "containers", "Contêineres", "package-x-generic-symbolic"),
+            (ContainersPage(self), "containers", "Containers", "package-x-generic-symbolic"),
             (PerformancePage(), "performance", "Desempenho", "power-profile-performance-symbolic"),
         ):
             self._stack.add_titled_with_icon(page, name, title, icon)
@@ -162,7 +162,7 @@ class Window(Adw.ApplicationWindow):
             if not actions.alive(item.app.processes[:1]) and left_ram < item.app.usage.ram * 0.1:
                 self._announce_closed(item.app, item.app.usage.ram - left_ram)
             elif time.monotonic() >= item.deadline:
-                self._toast(f"{item.app.name} ainda está aberto. Se travou, use Forçar encerramento.")
+                self._toast(f"{item.app.name} ainda está aberto.")
             else:
                 waiting.append(item)
         self._closing = waiting

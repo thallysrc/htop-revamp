@@ -2,7 +2,7 @@ import unittest
 
 from gerenciador.model import App, Group, Snapshot, Usage, Waits
 from gerenciador.reading import (
-    GB, MB, OTHERS, Resource, changes, duration, nice_top, percent, rate, size, verdict, view,
+    GB, MB, OTHERS, Resource, changes, duration, is_cpu_full, is_memory_tight, nice_top, percent, rate, size, view,
 )
 
 
@@ -34,32 +34,16 @@ class FormatTest(unittest.TestCase):
             self.assertEqual(top / MB, int(top / MB))
 
 
-class VerdictTest(unittest.TestCase):
-    def test_calm(self):
-        self.assertFalse(verdict([snap(0, app("Chrome", ram=GB))]).alert)
-
-    def test_full_memory_names_the_biggest_app_but_not_linux(self):
-        apps = (app("Chrome", ram=5 * GB), app("Núcleo", Group.LINUX, ram=6 * GB))
-        found = verdict([snap(0, *apps, ram=14 * GB)])
-        self.assertEqual(found.title, "A memória está quase cheia")
-        self.assertIn("Chrome, com 5,0 GB", found.text)
-
-    def test_waiting_for_memory_counts_even_with_room_left(self):
-        self.assertTrue(verdict([snap(0, waits=Waits(memory=15))]).alert)
+class AlertTest(unittest.TestCase):
+    def test_memory(self):
+        self.assertFalse(is_memory_tight(snap(0)))
+        self.assertTrue(is_memory_tight(snap(0, ram=14 * GB)))
+        self.assertTrue(is_memory_tight(snap(0, waits=Waits(memory=15))))
+        self.assertFalse(is_memory_tight(snap(0, waits=None)))
 
     def test_one_cpu_peak_is_not_an_alert(self):
-        calm = [snap(t, cpu=10) for t in range(4)]
-        self.assertFalse(verdict([*calm, snap(5, cpu=100)]).alert)
-        self.assertTrue(verdict([snap(t, app("Jogo", cpu=90), cpu=95) for t in range(5)]).alert)
-
-    def test_a_busy_moment_is_not_called_idle(self):
-        found = verdict([*(snap(t, cpu=10) for t in range(4)), snap(5, app("Compilador", cpu=80), cpu=91)])
-        self.assertEqual(found.title, "O processador está trabalhando")
-        self.assertIn("Compilador, com 80%", found.text)
-        self.assertFalse(found.alert)
-
-    def test_kernel_without_waits(self):
-        self.assertFalse(verdict([snap(0, waits=None)]).alert)
+        self.assertFalse(is_cpu_full([*(snap(t, cpu=10) for t in range(4)), snap(5, cpu=100)]))
+        self.assertTrue(is_cpu_full([snap(t, cpu=95) for t in range(5)]))
 
 
 class ChangesTest(unittest.TestCase):
@@ -99,7 +83,7 @@ class ViewTest(unittest.TestCase):
     def test_every_resource_works_with_a_single_sample(self):
         for resource in Resource:
             with self.subTest(resource):
-                self.assertTrue(view([snap(0)], resource).title)
+                self.assertTrue(view([snap(0)], resource).value)
 
 
 if __name__ == "__main__":

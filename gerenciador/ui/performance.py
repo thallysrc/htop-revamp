@@ -35,14 +35,12 @@ class _ResourceRow(Gtk.ListBoxRow):
         super().__init__()
         self.resource = resource
         self._value = label("", "numeric")
-        self._status = label("", "dim-label", "caption")
         self._spark = Spark()
-        text = box(V, 2, label(resource.value, "heading"), self._value, self._status, hexpand=True)
+        text = box(V, 2, label(resource.value, "heading"), self._value, hexpand=True, valign=Gtk.Align.CENTER)
         self.set_child(box(H, 12, text, self._spark, css=["row-content"]))
 
     def show_view(self, v: View) -> None:
         self._value.set_label(v.value)
-        self._status.set_label(v.status)
         self._spark.show_view(v)
 
 
@@ -69,7 +67,7 @@ class _WaitRow(Gtk.Box):
         self.append(self._meter)
 
     def show_wait(self, value: float) -> None:
-        self._value.set_label("Sem espera" if value < 0.5 else f"{percent(value)} do tempo")
+        self._value.set_label(percent(value))
         self._meter.set_parts((value / 100 if value >= 0.5 else 0, "alert" if value >= 10 else "1"))
 
 
@@ -87,21 +85,20 @@ class PerformancePage(Gtk.ScrolledWindow):
         self._resources.connect("row-selected", self._pick)
 
         self._changes = Gtk.ListBox(css_classes=["ranked"], selection_mode=Gtk.SelectionMode.NONE)
-        self._changes.set_placeholder(label("Nada de diferente por aqui.", "dim-label", "empty"))
+        self._changes.set_placeholder(label("Nenhuma mudança", "dim-label", "empty"))
         self._changes.connect("row-activated", lambda _l, row: self._open(row.change.resource))
         news_title = label("O que mudou no último minuto", "heading", "list-header", wrap=True)
         side = box(
             V, 16, self._resources, box(V, 0, news_title, self._changes, css=["card"]), width_request=270
         )
 
-        self._title = label("", "title-2", wrap=True)
-        self._text = label("", "dim-label", wrap=True)
+        self._title = label("", "title-2", hexpand=True, valign=Gtk.Align.START)
         self._value = label("", "title-1", "numeric", xalign=1)
-        self._subtitle = label("", "dim-label", xalign=1)
+        self._note = label("", "dim-label", valign=Gtk.Align.CENTER)
         self._chart = Chart()
         chart = box(
             V, 16,
-            box(H, 24, box(V, 4, self._title, self._text, hexpand=True), box(V, 0, self._value, self._subtitle)),
+            box(H, 12, self._title, self._note, self._value),
             self._chart, css=["card", "panel"],
         )
 
@@ -116,12 +113,8 @@ class PerformancePage(Gtk.ScrolledWindow):
         self._waits = {
             "memory": _WaitRow("Memória"), "disk": _WaitRow("Disco"), "cpu": _WaitRow("Processador")
         }
-        explanation = label(
-            "Quanto do último minuto algum programa ficou parado, esperando:", "dim-label", "caption",
-            wrap=True, max_width_chars=36,
-        )
         self._wait_card = box(
-            V, 14, box(V, 4, label("O que está deixando lento", "heading"), explanation),
+            V, 14, label("Espera no último minuto", "heading"),
             *self._waits.values(), css=["card", "panel"], width_request=300, hexpand=False,
         )
         table_card = box(V, 0, self._table, css=["card", "panel"], hexpand=True)
@@ -162,16 +155,15 @@ class PerformancePage(Gtk.ScrolledWindow):
         v = view(self._history, self._resource)
         colors = self._colors.assign(self._resource, v.series)
         self._title.set_label(v.title)
-        self._text.set_label(v.text)
         self._value.set_label(v.value)
-        self._subtitle.set_label(v.subtitle)
+        self._note.set_label(v.note)
 
         news = changes(self._history)
         related = next((c for c in news if c.resource is self._resource and c.ago > 0), None)
         self._chart.show_view(v, colors, related and Mark(related.ago, related.who))
         self._show_changes(news)
 
-        self._table_title.set_label(v.table_title)
+        self._table_title.set_label("Rede" if self._resource is Resource.NETWORK else "Aplicativo")
         for i, widgets in enumerate(self._table_rows):
             series = v.series[i] if i < len(v.series) else None
             for widget in widgets:

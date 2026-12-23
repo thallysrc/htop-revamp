@@ -22,10 +22,13 @@ class Application(Adw.Application):
 
     def do_startup(self):
         Adw.Application.do_startup(self)
+        # A paleta é uma só, escura.
+        self.get_style_manager().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
         provider = Gtk.CssProvider()
         provider.load_from_path(str(Path(__file__).parent / "ui" / "style.css"))
         Gtk.StyleContext.add_provider_for_display(
-            Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            # Acima dos temas que o usuário instala, para a paleta valer em qualquer sistema.
+            Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1
         )
         Gtk.Window.set_default_icon_name(APP_ID)
 

@@ -1,38 +1,70 @@
+/* Paleta. As cores dos gráficos ficam em drawing.py. */
+@define-color window_bg_color #141414;
+@define-color window_fg_color #ffffff;
+@define-color view_bg_color #141414;
+@define-color view_fg_color #ffffff;
+@define-color headerbar_bg_color #0a0a0a;
+@define-color headerbar_fg_color #ffffff;
+@define-color headerbar_backdrop_color #0a0a0a;
+@define-color card_bg_color #212121;
+@define-color card_fg_color #ffffff;
+@define-color popover_bg_color #212121;
+@define-color popover_fg_color #ffffff;
+@define-color accent_bg_color #8b5cf6;
+@define-color accent_fg_color #ffffff;
+@define-color accent_color #b1b9f9;
+@define-color warning_bg_color #d29922;
+@define-color warning_color #d29922;
+@define-color raised #2c2c2c;
+@define-color raised_hover #323232;
+@define-color line #323232;
+
+/* Superfícies: temas instalados pelo usuário costumam fixar estas cores. */
+window.background { background-color: @window_bg_color; color: @window_fg_color; }
+headerbar { background: @headerbar_bg_color; color: @headerbar_fg_color; box-shadow: none; }
+.card { background: @card_bg_color; color: @card_fg_color; border: none; box-shadow: none; border-radius: 12px; }
+toast { background: @raised; color: @window_fg_color; }
+
+entry.search {
+  background: @card_bg_color;
+  color: @window_fg_color;
+  border: 1px solid @line;
+  box-shadow: none;
+}
+entry.search:focus-within { outline: 2px solid @accent_bg_color; outline-offset: -1px; }
+
+viewswitcher button { background: none; color: #a8a8a8; }
+viewswitcher button:hover { background: @card_bg_color; }
+viewswitcher button:checked { background: @raised; color: @window_fg_color; }
+
+.page button:not(.flat) { background: @raised; color: @window_fg_color; border: none; box-shadow: none; }
+.page button:not(.flat):hover { background: @raised_hover; }
+.page .linked > button:checked,
+.page button.suggested-action { background: @accent_bg_color; color: @accent_fg_color; }
+.page button.suggested-action:hover { background: shade(@accent_bg_color, 1.08); }
+.page button.destructive-action { background: @destructive_bg_color; color: @destructive_fg_color; }
+.page button.destructive-action:hover { background: shade(@destructive_bg_color, 1.08); }
+
 .page { padding: 20px 24px 24px; }
 .panel { padding: 20px; }
 
-.tile {
-  padding: 12px;
-  border-radius: 14px;
-  color: @accent_color;
-  background: alpha(@accent_bg_color, 0.15);
-}
-.tile.alert { color: @warning_color; background: alpha(@warning_bg_color, 0.2); }
-
-.link-button { padding: 4px 0; min-height: 28px; background: none; font-weight: bold; }
+.page .link-button { padding: 4px 0; min-height: 28px; background: none; color: @accent_color; font-weight: bold; }
 .link-button:hover label { text-decoration-line: underline; }
 
 .list-header { padding: 14px 20px; }
-box.list-header { border-bottom: 1px solid alpha(currentColor, 0.12); }
+box.list-header { border-bottom: 1px solid @line; }
 .group-title { padding: 16px 20px 6px; }
 .row-content { padding: 10px 12px; }
 .empty { padding: 16px 20px; }
 
 list.ranked { background: none; padding: 0 8px 8px; }
-list.ranked > row { border-radius: 10px; }
-list.ranked > row:selected { background: alpha(@accent_bg_color, 0.16); color: inherit; }
-list.ranked.card { padding: 8px; }
+list.ranked.card { background: @card_bg_color; padding: 8px; }
+list.ranked > row { background: none; border-radius: 10px; }
+list.ranked > row.activatable:hover { background: alpha(@raised, 0.5); }
+list.ranked > row:selected { background: @raised; color: inherit; }
 
-.badge {
-  padding: 1px 10px;
-  border-radius: 999px;
-  font-size: 0.82em;
-  font-weight: bold;
-  color: @warning_color;
-  background: alpha(@warning_bg_color, 0.2);
-}
-
-.part { padding: 9px 0; border-bottom: 1px solid alpha(currentColor, 0.1); }
+.part { padding: 9px 0; border-bottom: 1px solid @line; }
 .part:last-child { border-bottom: none; }
 
-.confirm { padding: 16px; border-radius: 12px; background: alpha(@warning_bg_color, 0.18); }
+.confirm { padding: 16px; border-radius: 12px; background: @raised; }
+.page .confirm button:not(.destructive-action) { background: #3a3a3a; }

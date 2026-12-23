@@ -25,9 +25,6 @@ class Resource(Enum):
     NETWORK = "Rede"
 
 
-CPU_BUSY, CPU_FULL = 50, 85
-
-
 def number(value: float) -> str:
     return f"{value:.1f}".replace(".", ",")
 
@@ -74,13 +71,6 @@ def processes(count: int) -> str:
     return "1 processo" if count == 1 else f"{count} processos"
 
 
-@dataclass(frozen=True, slots=True)
-class Verdict:
-    title: str
-    text: str
-    alert: bool
-
-
 def ram_percent(s: Snapshot) -> float:
     return s.total.ram / s.ram_size * 100
 
@@ -89,56 +79,10 @@ def is_memory_tight(s: Snapshot) -> bool:
     return ram_percent(s) >= 85 or bool(s.waits and s.waits.memory >= 10)
 
 
-def cpu_load(history: Sequence[Snapshot]) -> float:
+def is_cpu_full(history: Sequence[Snapshot]) -> bool:
     """Média curta: um pico de dois segundos é normal e não merece alarme."""
     recent = history[-5:]
-    return sum(s.total.cpu for s in recent) / len(recent)
-
-
-def biggest(apps: Sequence[App], value: Callable[[Usage], float]) -> App | None:
-    mine = [a for a in apps if a.group != Group.LINUX]
-    return max(mine, key=lambda a: value(a.usage), default=None)
-
-
-def verdict(history: Sequence[Snapshot]) -> Verdict:
-    now = history[-1]
-    cpu = cpu_load(history)
-    waits = now.waits
-
-    if is_memory_tight(now):
-        top = biggest(now.apps, lambda u: u.ram)
-        who = f"Quem mais usa: {top.name}, com {size(top.usage.ram)}. " if top else ""
-        return Verdict(
-            "A memória está quase cheia",
-            f"{who}Restam {size(now.ram_size - now.total.ram)} de {size(now.ram_size)}.",
-            True,
-        )
-    if cpu >= CPU_FULL:
-        top = biggest(now.apps, lambda u: u.cpu)
-        who = f"Quem mais usa: {top.name}, com {percent(top.usage.cpu)}." if top else ""
-        return Verdict("O processador está no limite", who, True)
-    if waits and waits.disk >= 20:
-        top = biggest(now.apps, lambda u: u.disk)
-        who = (
-            f" Quem mais usa: {top.name}, com {rate(top.usage.disk)}."
-            if top and top.usage.disk >= MB
-            else ""
-        )
-        return Verdict(
-            "O disco está segurando o computador",
-            f"Os programas passaram {percent(waits.disk)} do último minuto esperando por ele.{who}",
-            True,
-        )
-    if max(cpu, now.total.cpu) >= CPU_BUSY:
-        top = biggest(now.apps, lambda u: u.cpu)
-        who = f"Quem mais usa: {top.name}, com {percent(top.usage.cpu)}. " if top else ""
-        return Verdict("O processador está trabalhando", f"{who}Ainda há folga.", False)
-    return Verdict(
-        "O computador está folgado",
-        f"Nenhum aplicativo está pesando agora. "
-        f"Há {size(now.ram_size - now.total.ram)} de memória livres para usar.",
-        False,
-    )
+    return sum(s.total.cpu for s in recent) / len(recent) >= 85
 
 
 @dataclass(frozen=True, slots=True)
@@ -207,11 +151,8 @@ class View:
     """Tudo o que a aba Desempenho mostra sobre um recurso."""
 
     title: str
-    text: str
     value: str
-    subtitle: str
-    status: str
-    table_title: str
+    note: str
     times: tuple[float, ...]  # segundos atrás, do mais antigo para o mais novo
     series: tuple[Series, ...]
     totals: tuple[float, ...]
@@ -241,65 +182,22 @@ def view(history: Sequence[Snapshot], resource: Resource) -> View:
             Series("sent", "Enviando", tuple(s.sent for s in history)),
         )
         totals = tuple(s.received + s.sent for s in history)
-        busy = totals[-1] >= MB
-        return View(
-            title="A rede está em uso" if busy else "A rede está tranquila",
-            text="O Linux só mostra a rede de cada aplicativo com permissão de administrador. Aqui aparece o total.",
-            value=_speed(totals[-1]),
-            subtitle="somando ida e volta",
-            status="Em uso" if busy else "Tranquila",
-            table_title="Como a rede está sendo usada",
-            times=times, series=series, totals=totals,
-            format=_speed, **_scale(nice_top(max(totals), MB)),
-        )
+    else:
+        pick = _USAGE[resource]
+        totals = tuple(pick(s.total) for s in history)
+        series = _ranked(history, pick, totals)
 
-    pick = _USAGE[resource]
-    totals = tuple(pick(s.total) for s in history)
-    common = {"times": times, "series": _ranked(history, pick, totals), "totals": totals}
-
+    fmt, note = _speed, ""
     if resource is Resource.MEMORY:
-        tight = is_memory_tight(now)
-        part = ram_percent(now)
-        return View(
-            title="A memória está quase cheia" if tight else "A memória está tranquila",
-            text="Quando ela acaba, o Linux passa a usar o disco no lugar. O disco é bem mais lento, e aí o computador fica lento."
-            if tight
-            else f"O que não coube ou ficou parado foi para o disco (swap): {size(now.total.swap)}."
-            if now.total.swap >= 100 * MB
-            else "Há espaço de sobra para abrir mais aplicativos.",
-            value=size(now.total.ram),
-            subtitle=f"de {size(now.ram_size)}, {size(now.ram_size - now.total.ram)} livres",
-            status="Quase cheia" if tight else "Em uso" if part >= 60 else "Folgada",
-            table_title="Quem está usando a memória",
-            format=size, **_scale(now.ram_size, _ram_step(now.ram_size)), **common,
-        )
-    if resource is Resource.CPU:
-        value = totals[-1]
-        load = cpu_load(history)
-        status = "No limite" if load >= CPU_FULL else "Em uso" if max(load, value) >= CPU_BUSY else "Folgado"
-        return View(
-            title={"No limite": "O processador está no limite", "Em uso": "O processador está trabalhando"}.get(
-                status, "O processador está folgado"
-            ),
-            text="Há força de sobra para o que está aberto. Se algo parece lento agora, a causa é outra."
-            if status == "Folgado"
-            else "Veja abaixo quem está pedindo mais trabalho dele.",
-            value=percent(value), subtitle="da capacidade total", status=status,
-            table_title="Quem está usando o processador",
-            format=percent, **_scale(100.0), **common,
-        )
-    value = totals[-1]
-    stuck = bool(now.waits and now.waits.disk >= 20)
-    busy = value >= MB
+        fmt, scale = size, _scale(now.ram_size, _ram_step(now.ram_size))
+        note = f"de {size(now.ram_size)}, swap {size(now.total.swap)}"
+    elif resource is Resource.CPU:
+        fmt, scale = percent, _scale(100.0)
+    else:
+        scale = _scale(nice_top(max(totals), MB if resource is Resource.NETWORK else 10 * MB))
     return View(
-        title="O disco está segurando o computador" if stuck
-        else "O disco está em uso" if busy else "O disco está tranquilo",
-        text="Os programas estão esperando o disco terminar." if stuck
-        else "Ler e gravar arquivos é normal. Só preocupa quando os programas ficam esperando.",
-        value=_speed(value), subtitle="lendo e gravando",
-        status="Sobrecarregado" if stuck else "Em uso" if busy else "Tranquilo",
-        table_title="Quem está usando o disco",
-        format=_speed, **_scale(nice_top(max(totals), 10 * MB)), **common,
+        title=resource.value, value=fmt(totals[-1]), note=note,
+        times=times, series=series, totals=totals, format=fmt, **scale,
     )
 
 

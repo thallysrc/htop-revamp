@@ -5,23 +5,27 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from gi.repository import Adw, Gdk, Graphene, Gsk, Gtk
+from gi.repository import Gdk, Graphene, Gsk, Gtk
 
 from ..reading import WINDOW, View, tick_label
 
-# Validadas para daltonismo e contraste em cada fundo; a ordem faz parte disso.
+# As três primeiras foram validadas para daltonismo e contraste sobre o cartão
+# (#212121); a ordem faz parte disso. São as mesmas cores de style.css.
 _COLORS = {
-    "light": {"1": "#257de0", "2": "#f2a600", "3": "#00b894", "others": "#8a94a3", "alert": "#f2a600"},
-    "dark": {"1": "#338ced", "2": "#d28e05", "3": "#00a888", "others": "#8a94a3", "alert": "#d28e05"},
+    "1": "#8b5cf6",
+    "2": "#d29922",
+    "3": "#81c995",
+    "others": "#888888",
+    "alert": "#d77757",
+    "tip": "#2c2c2c",
 }
 SLOTS = ("1", "2", "3")
 OTHERS = "others"
 
 
 def color(name: str, alpha: float = 1.0) -> Gdk.RGBA:
-    theme = "dark" if Adw.StyleManager.get_default().get_dark() else "light"
     rgba = Gdk.RGBA()
-    rgba.parse(_COLORS[theme][name])
+    rgba.parse(_COLORS[name])
     rgba.alpha = alpha
     return rgba
 
@@ -56,23 +60,7 @@ def _line() -> Gsk.Stroke:
     return stroke
 
 
-class _Drawing(Gtk.Widget):
-    def __init__(self, **properties):
-        super().__init__(**properties)
-        # O gerenciador de tema vive mais que o desenho: sem desligar, vazaria.
-        manager = Adw.StyleManager.get_default()
-        self._theme = None
-        self.connect("realize", lambda *_: self._follow(manager))
-        self.connect("unrealize", lambda *_: self._unfollow(manager))
-
-    def _follow(self, manager) -> None:
-        self._theme = manager.connect("notify::dark", lambda *_: self.queue_draw())
-
-    def _unfollow(self, manager) -> None:
-        manager.disconnect(self._theme)
-
-
-class Meter(_Drawing):
+class Meter(Gtk.Widget):
     """Barra de uso. Aceita partes, como memória e disco lado a lado."""
 
     __gtype_name__ = "GerenciadorMeter"
@@ -107,7 +95,7 @@ class Meter(_Drawing):
             x += length + self.GAP
 
 
-class Swatch(_Drawing):
+class Swatch(Gtk.Widget):
     __gtype_name__ = "GerenciadorSwatch"
 
     def __init__(self, name: str = OTHERS):
@@ -130,7 +118,7 @@ class Swatch(_Drawing):
         _pill(snapshot, 0, 0, 12, 12, color(self._name), 4)
 
 
-class Spark(_Drawing):
+class Spark(Gtk.Widget):
     __gtype_name__ = "GerenciadorSpark"
 
     def __init__(self):
@@ -166,7 +154,7 @@ class Mark:
     label: str
 
 
-class Chart(_Drawing):
+class Chart(Gtk.Widget):
     """Uso no último minuto, dividido por quem usou."""
 
     __gtype_name__ = "GerenciadorChart"
@@ -301,13 +289,10 @@ class Chart(_Drawing):
         left = x + 12 if x + 12 + box_width <= self.get_width() else x - 12 - box_width
         top = self.TOP + 8
 
-        dark = Adw.StyleManager.get_default().get_dark()
-        background = Gdk.RGBA()
-        background.parse("#2e2e32" if dark else "#ffffff")
         border = ink.copy()
         border.alpha = 0.3
         _pill(snapshot, left - 1, top - 1, box_width + 2, box_height + 2, border, 11)
-        _pill(snapshot, left, top, box_width, box_height, background, 10)
+        _pill(snapshot, left, top, box_width, box_height, color("tip"), 10)
         for i, (name, value, c) in enumerate(layouts):
             y = top + 10 + i * line
             if c:

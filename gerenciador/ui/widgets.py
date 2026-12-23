@@ -1,4 +1,4 @@
-"""Peças que as abas Aplicativos e Contêineres dividem: faixa, lista e painel."""
+"""Peças que as abas Aplicativos e Containers dividem: números, lista e painel."""
 
 from __future__ import annotations
 
@@ -27,55 +27,35 @@ def box(orientation, spacing: int, *children: Gtk.Widget, css: Sequence[str] = (
 
 
 class Figure(Gtk.Box):
-    """Um número grande com nome, barra opcional e explicação."""
+    """Um número grande com nome, barra e complemento opcionais."""
 
     def __init__(self, title: str, swatch: str | None = None, meter: bool = False):
-        super().__init__(orientation=V, spacing=4, width_request=170, valign=Gtk.Align.CENTER)
-        head = box(H, 8, label(title, "heading"))
+        super().__init__(orientation=V, spacing=4)
+        self._note = label("", "dim-label", "numeric", hexpand=True, xalign=1)
+        head = box(H, 8, label(title, "heading"), self._note)
         if swatch:
             head.prepend(Swatch(swatch))
         self._value = label("", "title-2")
-        self._note = label("", "dim-label")
         self._meter = Meter(8) if meter else None
-        for child in (head, self._value, self._meter, self._note):
+        for child in (head, self._value, self._meter):
             if child:
                 self.append(child)
 
-    def show_value(self, value: str, note: str, fraction: float = 0.0, alert: bool = False) -> None:
+    def show_value(self, value: str, note: str = "", fraction: float = 0.0, alert: bool = False) -> None:
         self._value.set_label(value)
         self._note.set_label(note)
         if self._meter:
             self._meter.set_parts((fraction, "alert" if alert else "1"))
 
 
-class Banner(Gtk.Box):
-    """A frase que resume a tela."""
-
-    def __init__(self, *figures: Figure, link: tuple[str, Callable[[], None]] | None = None):
-        super().__init__(orientation=H, spacing=16, css_classes=["card", "panel"])
-        self._icon = Gtk.Image(pixel_size=28, valign=Gtk.Align.START, css_classes=["tile"])
-        self._title = label("", "title-2", wrap=True)
-        self._text = label("", "dim-label", wrap=True)
-        text = box(V, 4, self._title, self._text, hexpand=True, valign=Gtk.Align.CENTER)
-        if link:
-            button = Gtk.Button(label=link[0], halign=Gtk.Align.START, css_classes=["flat", "accent", "link-button"])
-            button.connect("clicked", lambda _b: link[1]())
-            text.append(button)
-        self.append(self._icon)
-        self.append(text)
-        self.append(box(H, 28, *figures))
-
-    def show_text(self, title: str, text: str, icon: str, alert: bool = False) -> None:
-        self._title.set_label(title)
-        self._text.set_label(text)
-        self._icon.set_from_icon_name(icon)
-        self._icon.set_css_classes(["tile", "alert"] if alert else ["tile"])
+def figures(*children: Figure) -> Gtk.Box:
+    return box(H, 40, *children, css=["card", "panel"], homogeneous=True)
 
 
 class SortBar(Gtk.Box):
     def __init__(self, options: Sequence[tuple[str, str]], on_change: Callable[[str], None]):
         super().__init__(spacing=12, valign=Gtk.Align.CENTER)
-        self.append(label("Mostrar primeiro quem usa mais", "dim-label"))
+        self.append(label("Ordenar por", "dim-label"))
         buttons = box(H, 0, css=["linked"])
         first = None
         for id, title in options:
@@ -110,7 +90,6 @@ class RowData:
     cells: tuple[Cell, ...]
     rank: float  # maior aparece antes
     group: int = 0
-    badge: str = ""
 
 
 class _Row(Gtk.ListBoxRow):
@@ -120,10 +99,8 @@ class _Row(Gtk.ListBoxRow):
         self.position = 0
         self._icon = Gtk.Image(pixel_size=32)
         self._title = label("", "heading", ellipsize=Pango.EllipsizeMode.END)
-        self._badge = label("", "badge", visible=False)
         self._subtitle = label("", "dim-label", "caption", ellipsize=Pango.EllipsizeMode.END)
-        line = box(H, 8, self._title, self._badge)
-        content = box(H, 14, self._icon, box(V, 2, line, self._subtitle, hexpand=True, valign=Gtk.Align.CENTER), css=["row-content"])
+        content = box(H, 14, self._icon, box(V, 2, self._title, self._subtitle, hexpand=True, valign=Gtk.Align.CENTER), css=["row-content"])
         self._cells: list[tuple[Gtk.Label, Meter | None]] = []
         for column in columns:
             text = label("", "numeric")
@@ -140,8 +117,6 @@ class _Row(Gtk.ListBoxRow):
         self._icon.set_from_gicon(data.icon)
         self._title.set_label(data.title)
         self._subtitle.set_label(data.subtitle)
-        self._badge.set_label(data.badge)
-        self._badge.set_visible(bool(data.badge))
         for (text, meter), cell in zip(self._cells, data.cells):
             text.set_label(cell.text)
             if meter:
@@ -241,9 +216,7 @@ class Details:
     title: str
     subtitle: str
     icon: Gio.Icon
-    text: str
-    parts: tuple[tuple[str, str, str], ...]  # nome, explicação, valor
-    note: str = ""
+    parts: tuple[tuple[str, str, str], ...]  # nome, complemento, valor
     technical: tuple[tuple[str, str], ...] = ()
     actions: tuple[Action, ...] = ()
     link: tuple[str, Callable[[], None]] | None = None
@@ -260,10 +233,8 @@ class DetailPanel(Gtk.Box):
         self._icon = Gtk.Image(pixel_size=48)
         self._title = label("", "title-3", wrap=True)
         self._subtitle = label("", "dim-label")
-        self._text = label("", wrap=True)
         self._parts = box(V, 0)
         self._part_rows: list[tuple[Gtk.Label, Gtk.Label, Gtk.Label]] = []
-        self._note = label("", wrap=True)
         self._link = Gtk.Button(halign=Gtk.Align.START, css_classes=["flat", "accent", "link-button"])
         self._link.connect("clicked", lambda _b: self._details.link[1]())
         self._technical = label("", "caption", wrap=True, selectable=True)
@@ -285,9 +256,8 @@ class DetailPanel(Gtk.Box):
         content = box(
             V, 16,
             box(H, 14, self._icon, box(V, 2, self._title, self._subtitle, valign=Gtk.Align.CENTER)),
-            self._text,
-            box(V, 4, label("Para onde vai a memória", "heading"), self._parts),
-            self._note, self._link, self._buttons, self._confirm, technical,
+            box(V, 4, label("Memória", "heading"), self._parts),
+            self._link, self._buttons, self._confirm, technical,
             css=["panel"],
         )
         self.append(Gtk.ScrolledWindow(child=content, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER))
@@ -297,9 +267,6 @@ class DetailPanel(Gtk.Box):
         self._icon.set_from_gicon(details.icon)
         self._title.set_label(details.title)
         self._subtitle.set_label(details.subtitle)
-        for widget, text in ((self._text, details.text), (self._note, details.note)):
-            widget.set_label(text)
-            widget.set_visible(bool(text))
         self._show_parts(details.parts)
         self._link.set_visible(details.link is not None)
         if details.link:
@@ -345,6 +312,7 @@ class DetailPanel(Gtk.Box):
             action = self._details.actions[index]
             self._confirm_title.set_label(action.title)
             self._confirm_text.set_label(action.text)
+            self._confirm_text.set_visible(bool(action.text))
             self._confirm_button.set_label(action.confirm)
 
     def _run(self, _button) -> None:

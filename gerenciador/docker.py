@@ -1,4 +1,4 @@
-"""O mínimo da API do Docker: nomes dos contêineres, parar e ligar."""
+"""O mínimo da API do Docker: nomes dos containers, parar e ligar."""
 
 from __future__ import annotations
 

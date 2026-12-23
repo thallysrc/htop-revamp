@@ -10,7 +10,8 @@ from ..model import Container, Snapshot, Usage
 from ..reading import container_total, duration, percent, size
 from . import icons
 from .widgets import (
-    H, V, Action, Banner, Cell, Column, DetailPanel, Details, Figure, RankedList, RowData, SortBar, box, label,
+    H, V, Action, Cell, Column, DetailPanel, Details, Figure, RankedList, RowData, SortBar, box, figures,
+    label,
 )
 
 _SORTS = {"total": "Total", "ram": "Memória", "cpu": "Processador"}
@@ -26,10 +27,9 @@ class ContainersPage(Gtk.Stack):
 
         self._ram = Figure("Na memória", swatch="1")
         self._swap = Figure("No disco (swap)", swatch="2")
-        self._banner = Banner(self._ram, self._swap)
         self._problem = label("", "warning", wrap=True)
         self._list = RankedList(
-            "Contêineres ligados",
+            "Containers ligados",
             (
                 Column("Total ocupado", 150, meter=True),
                 Column("Na memória", 105, swatch="1"),
@@ -43,14 +43,13 @@ class ContainersPage(Gtk.Stack):
         self.add_named(
             Adw.StatusPage(
                 icon_name="package-x-generic-symbolic",
-                title="Nenhum contêiner ligado",
-                description="Quando você ligar um contêiner do Docker, ele aparece aqui com a memória que usa.",
+                title="Nenhum container ligado",
             ),
             "empty",
         )
         self.add_named(
             box(
-                V, 16, self._banner, SortBar(tuple(_SORTS.items()), self._sort_by), self._problem,
+                V, 16, figures(self._ram, self._swap), SortBar(tuple(_SORTS.items()), self._sort_by), self._problem,
                 box(H, 16, self._list, self._panel, vexpand=True), css=["page"],
             ),
             "list",
@@ -71,21 +70,12 @@ class ContainersPage(Gtk.Stack):
         self.set_visible_child_name("list" if now.containers else "empty")
         if not now.containers:
             return
-        top = max(now.containers, key=container_total)
-        self._banner.show_text(
-            f"Quem mais ocupa: {top.name}",
-            f"São {size(top.usage.ram)} na memória e mais {size(top.usage.swap)} que o Linux mandou para o disco. "
-            "O comando docker stats só mostra a primeira parte."
-            if top.usage.swap
-            else f"São {size(top.usage.ram)} na memória e nada no disco.",
-            "package-x-generic-symbolic",
-        )
         used = sum((c.usage for c in now.containers), Usage())
-        self._ram.show_value(size(used.ram), f"Dos {size(now.ram_size)} do computador")
-        self._swap.show_value(size(used.swap), "O que o Linux tirou da memória")
+        self._ram.show_value(size(used.ram))
+        self._swap.show_value(size(used.swap))
         self._problem.set_visible(now.docker_problem is not None)
         self._problem.set_label(f"{now.docker_problem} Por isso os nomes não aparecem.")
-        largest = container_total(top)
+        largest = max(map(container_total, now.containers))
         self._list.show_rows([self._row(c, largest) for c in now.containers], reorder)
         self._show_details()
 
@@ -118,28 +108,23 @@ class ContainersPage(Gtk.Stack):
             title=c.name,
             subtitle=f"Ligado há {duration(time.time() - c.since)}",
             icon=icons.CONTAINER,
-            text="",
             parts=(
-                ("Na memória", "Em uso de verdade", size(c.usage.ram)),
-                ("No disco (swap)", "Demora mais para voltar", size(c.usage.swap) if c.usage.swap else "Nada"),
-                ("Cache de arquivos", "O Linux devolve se precisar", size(c.cache)),
+                ("Na memória", "", size(c.usage.ram)),
+                ("No disco (swap)", "", size(c.usage.swap) if c.usage.swap else "Nada"),
+                ("Cache de arquivos", "", size(c.cache)),
+                ("Limite", "", size(c.limit) if c.limit else "Sem limite"),
             ),
-            note=f"Limite de memória: {size(c.limit)}."
-            if c.limit
-            else "Sem limite de memória: pode crescer até ocupar o computador todo.",
             technical=(
                 *((("Imagem", c.image),) if c.image else ()),
-                ("Ver registros", f"docker logs -f {c.name}"),
+                ("Logs", f"docker logs -f {c.name}"),
             ),
             actions=(
                 Action(
-                    "Parar contêiner", f"Parar {c.name}?",
-                    "Ele recebe um aviso e tem alguns segundos para terminar o que está fazendo.",
+                    "Parar container", f"Parar {c.name}?", "",
                     "Parar", lambda: self._shell.stop_container(c, docker.stop),
                 ),
                 Action(
-                    "Travou? Forçar parada", "Forçar a parada?",
-                    "Ele para na hora, sem terminar o que estava fazendo. Use só se não responde.",
+                    "Forçar parada", f"Forçar {c.name} a parar?", "Ele para na hora, sem desligar direito.",
                     "Forçar", lambda: self._shell.stop_container(c, docker.kill),
                 ),
             ),
