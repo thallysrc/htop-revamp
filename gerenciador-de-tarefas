@@ -1,4 +1,0 @@
-#!/bin/sh
-# O Python do sistema é o que tem o GTK; versões do pyenv ou do conda não têm.
-here=$(dirname "$(readlink -f "$0")")
-PYTHONPATH="$here" exec /usr/bin/python3 -m gerenciador "$@"

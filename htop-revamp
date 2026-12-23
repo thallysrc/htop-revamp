@@ -1,0 +1,11 @@
+#!/usr/bin/python3 -P
+# O Python do sistema é o que tem o GTK; versões do pyenv ou do conda não têm.
+# O -P impede que arquivos da pasta atual entrem no lugar dos do app.
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from gerenciador.__main__ import main  # noqa: E402
+
+sys.exit(main())
