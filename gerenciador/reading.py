@@ -50,7 +50,7 @@ def rate(value: float) -> str:
 
 
 def percent(value: float) -> str:
-    if 0.05 <= value < 1:
+    if 0.05 <= value < 0.95:
         return f"{number(value)}%"
     return f"{value:.0f}%"
 

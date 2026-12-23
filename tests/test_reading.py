@@ -24,7 +24,7 @@ class FormatTest(unittest.TestCase):
         self.assertEqual(rate(13.2 * MB), "13,2 MB/s")
         self.assertEqual(rate(148 * MB), "148 MB/s")
         self.assertEqual(rate(0), "Sem uso")
-        self.assertEqual([percent(v) for v in (0, 0.04, 0.5, 26.4)], ["0%", "0%", "0,5%", "26%"])
+        self.assertEqual([percent(v) for v in (0, 0.04, 0.5, 0.97, 26.4)], ["0%", "0%", "0,5%", "1%", "26%"])
         self.assertEqual([duration(v) for v in (5, 125, 11520, 90000)], ["menos de 1 minuto", "2 min", "3 h 12 min", "1 dia"])
 
     def test_scale_is_round_and_never_below_the_data(self):
